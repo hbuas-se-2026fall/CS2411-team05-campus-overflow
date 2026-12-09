@@ -11,12 +11,12 @@
 | 仓库地址 | `git@github.com:hbuas-se-2026fall/CS2411-team05-campus-overflow.git` |
 | 默认分支 | `develop` |
 | 发布分支 | `main`（仅接受来自 `develop` 的发布 PR） |
-| 历史标签 | `v0.1.0`（10-24）、`v0.2.0`（10-24）、`v0.3.0`（10-27）、`v0.9.0`（10-27）、`v1.0.0`（11-04）、`v1.0-final`（答辩版） |
+| 历史标签 | `v0.1.0` = `39b583f`（Lab3 DDD 合并，10-24 15:55）、`v0.2.0` = `43f1cc9`（Lab4 文档合并，10-24 21:52）、`v0.3.0` = `b591a9d`（声誉查询层，10-27 20:17）、`v0.9.0` = `f5db08b`（Lab6 收口，10-27 21:35）、`v1.0.0` = `bfc0ae5`（develop → main 发布，11-04 14:46）、`v1.0-final`（答辩版） |
 | PR 总数 | 50（#1–#50） |
 | Issue 总数 | 45（#1–#45，其中 #8/#9/#10/#11 等仍开放） |
 | 提交总数 | 122（全部分支），其中 `main` 上非合并提交 58 个、合并提交 53 个 |
 
-分支保护（`main`）：禁止直接推送，必须通过 PR 合并；至少 1 名评审人 Approve；必须通过后端构建与验证、前端构建两个 required status check。PR #50 页面即显示 `Approvals 0/1 Review required` 才能点击合并，说明规则实际生效。
+分支保护（`main`）：禁止直接推送，必须通过 PR 合并；`main` 需 2 个审批且必须有 SM/PO 之一；`develop` 需 1 个审批；PR 须关联 Issue 且通过后端构建与验证、前端构建两个 required status check。PR #50 页面显示 `Approvals 0/1 Review required` 才能点击合并，说明规则实际生效。
 
 ## 2 分支模型与命名规范
 
