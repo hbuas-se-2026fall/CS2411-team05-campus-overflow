@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ReputationEventHandlers.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Reputation 声誉与激励 :: application（用例编排）</a> &gt; <a href="index.source.html" class="el_package">com.campusoverflow.reputation.application</a> &gt; <span class="el_source">ReputationEventHandlers.java</span></div><h1>ReputationEventHandlers.java</h1><pre class="source lang-java linenums">package com.campusoverflow.reputation.application;
+
+import com.campusoverflow.identity.api.event.UserRegisteredEvent;
+import com.campusoverflow.qa.api.event.AnswerAcceptedEvent;
+import com.campusoverflow.qa.api.event.AnswerEndorsedEvent;
+import com.campusoverflow.qa.api.event.AnswerSubmittedEvent;
+import com.campusoverflow.qa.api.event.VoteCastEvent;
+import com.campusoverflow.reputation.domain.BadgePolicy;
+import com.campusoverflow.reputation.domain.BadgeType;
+import com.campusoverflow.reputation.domain.LedgerRepository;
+import com.campusoverflow.reputation.domain.ReputationAccount;
+import com.campusoverflow.reputation.domain.ReputationAccountRepository;
+import com.campusoverflow.reputation.domain.ReputationReason;
+import com.campusoverflow.reputation.domain.ReputationRulebook;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 订阅上游上下文的集成事件（由 OutboxRelay 在事务提交后投递，至少一次语义）。
+ * 每个处理器运行在自己的事务中，并通过账本唯一键 / 徽章存在性检查实现幂等。
+ */
+@Component
+public class ReputationEventHandlers {
+
+    private final ReputationAccountRepository accounts;
+    private final LedgerRepository ledger;
+    private final ReputationLedgerService ledgerService;
+    private final BadgeService badges;
+    private final BountyService bounties;
+    private final Clock clock;
+
+    public ReputationEventHandlers(ReputationAccountRepository accounts, LedgerRepository ledger,
+                                   ReputationLedgerService ledgerService, BadgeService badges,
+<span class="fc" id="L38">                                   BountyService bounties, Clock clock) {</span>
+<span class="fc" id="L39">        this.accounts = accounts;</span>
+<span class="fc" id="L40">        this.ledger = ledger;</span>
+<span class="fc" id="L41">        this.ledgerService = ledgerService;</span>
+<span class="fc" id="L42">        this.badges = badges;</span>
+<span class="fc" id="L43">        this.bounties = bounties;</span>
+<span class="fc" id="L44">        this.clock = clock;</span>
+<span class="fc" id="L45">    }</span>
+
+    /** 注册即开户：教师按规则发放悬赏启动积分。 */
+    @EventListener
+    @Transactional
+    public void on(UserRegisteredEvent e) {
+<span class="fc" id="L51">        accounts.findByUserId(e.userId()).orElseGet(() -&gt; {</span>
+<span class="fc" id="L52">            ReputationAccount account = ReputationAccount.open(e.userId(),</span>
+<span class="fc" id="L53">                    ReputationRulebook.initialPoints(e.role()));</span>
+<span class="fc" id="L54">            return accounts.save(account);</span>
+        });
+<span class="fc" id="L56">    }</span>
+
+    /** 场景 R-2 的异步后半段：采纳 → 回答者 +15 → 徽章 → 悬赏结算。 */
+    @EventListener
+    @Transactional
+    public void on(AnswerAcceptedEvent e) {
+<span class="fc" id="L62">        int delta = ReputationRulebook.acceptedDelta(e.answerAuthorId(), e.questionAuthorId());</span>
+<span class="fc" id="L63">        ledgerService.record(e.answerAuthorId(), e.eventId(), ReputationReason.ANSWER_ACCEPTED, delta,</span>
+<span class="fc" id="L64">                &quot;ANSWER&quot;, e.answerId());</span>
+<span class="fc" id="L65">        badges.grant(e.answerAuthorId(), BadgeType.FIRST_ACCEPTED);</span>
+<span class="fc" id="L66">        bounties.settleOnAccept(e.questionId(), e.answerId(), e.answerAuthorId(), e.eventId());</span>
+<span class="fc" id="L67">    }</span>
+
+    @EventListener
+    @Transactional
+    public void on(VoteCastEvent e) {
+<span class="fc" id="L72">        int delta = ReputationRulebook.voteDelta(e.oldValue(), e.newValue());</span>
+<span class="pc bpc" id="L73" title="1 of 2 branches missed.">        if (delta == 0) {</span>
+<span class="nc" id="L74">            return;</span>
+        }
+<span class="fc" id="L76">        long dayStart = clock.instant().atOffset(ZoneOffset.UTC).toLocalDate()</span>
+<span class="fc" id="L77">                .atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli();</span>
+<span class="fc" id="L78">        int gainedToday = ledger.sumPositiveVoteDeltaSince(e.targetAuthorId(),</span>
+<span class="fc" id="L79">                java.time.Instant.ofEpochMilli(dayStart));</span>
+<span class="fc" id="L80">        int capped = ReputationRulebook.applyDailyCap(delta, gainedToday);</span>
+<span class="pc bpc" id="L81" title="1 of 2 branches missed.">        ReputationReason reason = &quot;ANSWER&quot;.equals(e.targetType())</span>
+<span class="fc" id="L82">                ? ReputationReason.ANSWER_VOTE</span>
+<span class="pc" id="L83">                : ReputationReason.QUESTION_VOTE;</span>
+<span class="fc" id="L84">        ledgerService.record(e.targetAuthorId(), e.eventId(), reason, capped, e.targetType(), e.targetId());</span>
+<span class="fc" id="L85">    }</span>
+
+    /** 回答本身不加分；授予“初来乍到”徽章。 */
+    @EventListener
+    @Transactional
+    public void on(AnswerSubmittedEvent e) {
+<span class="nc" id="L91">        badges.grant(e.answerAuthorId(), BadgeType.FIRST_ANSWER);</span>
+<span class="nc" id="L92">    }</span>
+
+    /** 教师认证回答：授予“名师认可”徽章。 */
+    @EventListener
+    @Transactional
+    public void on(AnswerEndorsedEvent e) {
+<span class="nc" id="L98">        badges.grant(e.answerAuthorId(), BadgeType.TEACHER_ENDORSED);</span>
+<span class="nc" id="L99">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

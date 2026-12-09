@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  测试日志配置：默认 INFO，调试 Testcontainers 与 docker-java 时打开 DEBUG。
+  集成测试在 CI 上偶发“找不到可用的 Docker 环境”，打开这两组 DEBUG 可看到
+  每种 Docker 客户端发现策略（unix socket / npipe / 环境变量）失败的具体原因。
+-->
+<configuration>
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder>
+            <pattern>%d{HH:mm:ss.SSS} %-5level %logger{40} - %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- 排查 Docker 环境发现失败时，把下面两行改成 DEBUG 即可看到每种客户端发现策略的失败原因 -->
+    <logger name="org.testcontainers" level="INFO"/>
+    <logger name="com.github.dockerjava" level="WARN"/>
+
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+    </root>
+</configuration>
