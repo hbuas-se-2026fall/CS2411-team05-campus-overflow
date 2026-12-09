@@ -27,7 +27,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /**
- * 演示数据（仅 demo profile 生效）：一门课、6 个账号、3 个问题，覆盖提问→回答→投票→认证→采纳→评论→悬赏全链路。
+ * 演示数据（仅 demo profile 生效）：一门课、6 个账号、20 个问题，覆盖提问→回答→投票→认证→采纳→评论→悬赏全链路。
  * 课堂演示与验收时可直接登录查看效果；所有账号密码均为 {@value #PASSWORD}。
  */
 @Component
@@ -136,6 +136,109 @@ public class DemoDataSeeder implements ApplicationRunner {
                 默认的全文索引按空格分词，对中文几乎无效。课程项目里用到了 `WITH PARSER ngram`，
                 想知道它的分词粒度 `ngram_token_size` 如何影响检索效果和索引体积？
                 """, List.of("mysql", "全文检索")));
+
+        // ---- 以下为补充的演示问题，保证演示库不少于 20 个问题 ----
+        questions.post(gang, new PostQuestionCommand(courseId, "B+ 树和 B 树的区别到底体现在哪里？",
+                """
+                书上说 B+ 树的非叶子节点只存索引、数据都在叶子节点，还把所有叶子串成链表。
+                这两点分别带来什么好处？为什么 MySQL 的 InnoDB 选 B+ 树而不是 B 树？
+                """, List.of("数据结构", "mysql")));
+
+        questions.post(ming, new PostQuestionCommand(courseId, "快速排序在最坏情况下为什么会退化成 O(n²)？",
+                """
+                快排平均是 O(n log n)，但书上说最坏是 O(n²)。什么时候会出现这种情况？
+                工程上怎么避免，比如三数取中或者随机化枢轴？
+                """, List.of("算法", "数据结构")));
+
+        questions.post(hong, new PostQuestionCommand(courseId, "Java 的 HashMap 为什么容量必须是 2 的幂？",
+                """
+                源码里 `(n - 1) & hash` 这段取下标我理解不了，为什么位运算能替代取模？
+                扩容时元素要么原位、要么移动 oldCap，这个结论是怎么推出来的？
+                """, List.of("java", "数据结构")));
+
+        questions.post(gang, new PostQuestionCommand(courseId, "Spring 的循环依赖是怎么被三级缓存解决的？",
+                """
+                A 依赖 B、B 又依赖 A，容器启动却没报错。三级缓存分别是哪三级，各自存什么？
+                为什么构造器注入的循环依赖就解决不了，而 setter 注入可以？
+                """, List.of("java", "spring-boot")));
+
+        questions.post(ming, new PostQuestionCommand(courseId, "JPA 的 N+1 查询问题该怎么定位和解决？",
+                """
+                列表页加载 20 条问题，控制台却打了 20 多条 SQL。这是不是 N+1？
+                用 `@EntityGraph` 和 `join fetch` 有什么区别，分页场景下哪个更稳？
+                """, List.of("java", "spring-boot", "mysql")));
+
+        questions.post(hong, new PostQuestionCommand(courseId, "数据库事务的隔离级别和幻读是什么关系？",
+                """
+                RR 级别下 MySQL 靠 MVCC 解决了不可重复读，但幻读是不是还要靠间隙锁？
+                为什么说 InnoDB 的 RR 已经能在大部分场景下避免幻读？
+                """, List.of("mysql", "事务")));
+
+        questions.post(gang, new PostQuestionCommand(courseId, "Redis 缓存和数据库怎么保证一致性？",
+                """
+                先更新数据库再删缓存，还是先删缓存再更新数据库？两种顺序分别会出什么问题？
+                延迟双删到底解决的是哪一段时间窗口的不一致？
+                """, List.of("redis", "事务")));
+
+        questions.post(ming, new PostQuestionCommand(courseId, "Git rebase 和 merge 在团队协作里该怎么选？",
+                """
+                课程要求用 GitHub Flow，功能分支合并进 develop。rebase 能让历史变成一条直线，
+                但会不会改写别人的提交？团队里什么情况下该 rebase、什么情况下必须 merge？
+                """, List.of("git")));
+
+        questions.post(hong, new PostQuestionCommand(courseId, "单元测试里怎么优雅地 mock 掉时间？",
+                """
+                业务代码里直接调 `LocalDateTime.now()`，测试断言时间就很难写。
+                注入 `Clock` 和用 Mockito mock 静态方法，哪种更推荐？为什么？
+                """, List.of("测试", "java")));
+
+        questions.post(gang, new PostQuestionCommand(courseId, "Spring Boot 集成测试为什么要用 Testcontainers？",
+                """
+                H2 内存库跑集成测试很快，但和真实 MySQL 行为不一致，比如全文索引和锁。
+                Testcontainers 每次拉起容器是不是太慢？CI 上怎么优化启动时间？
+                """, List.of("测试", "spring-boot", "mysql")));
+
+        questions.post(ming, new PostQuestionCommand(courseId, "TCP 三次握手为什么不能是两次？",
+                """
+                客户端发 SYN、服务端回 SYN+ACK、客户端再回 ACK。少一次会怎样？
+                为什么说两次握手无法防止历史重复连接请求造成的资源浪费？
+                """, List.of("网络")));
+
+        questions.post(hong, new PostQuestionCommand(courseId, "HTTP 缓存里强缓存和协商缓存的优先级是怎样的？",
+                """
+                `Cache-Control: max-age` 和 `ETag` / `If-None-Match` 同时存在时，浏览器先看哪个？
+                304 响应算不算命中缓存，会不会影响页面首屏时间？
+                """, List.of("网络", "前端")));
+
+        questions.post(gang, new PostQuestionCommand(courseId, "React 里 useEffect 的依赖数组到底该怎么写？",
+                """
+                少了依赖会拿到旧值，多了依赖又会无限请求。
+                什么情况下应该把函数提到组件外，什么情况下该用 useCallback？
+                """, List.of("前端")));
+
+        questions.post(ming, new PostQuestionCommand(courseId, "前端怎么做 XSS 防护才算到位？",
+                """
+                用户提交的内容要渲染成 Markdown，直接 `dangerouslySetInnerHTML` 会不会被注入脚本？
+                后端过滤和前端转义，哪一层才是真正的防线？
+                """, List.of("前端", "安全")));
+
+        questions.post(hong, new PostQuestionCommand(courseId, "DDD 里的聚合根边界应该怎么划？",
+                """
+                问题和回答算不算同一个聚合？如果回答单独成聚合，采纳时怎么保证一致性？
+                聚合之间只能通过 ID 引用，这条规则的目的是什么？
+                """, List.of("架构", "ddd")));
+
+        questions.post(gang, new PostQuestionCommand(courseId, "事务性发件箱模式解决了什么分布式一致性问题？",
+                """
+                业务表和 outbox 表在同一个本地事务里写入，再由中继异步投递。
+                这样做的代价是什么？消费端为什么必须做幂等？
+                """, List.of("架构", "事务")));
+
+        questions.post(ming, new PostQuestionCommand(courseId, "怎么给一个 Spring Boot 接口做性能压测？",
+                """
+                想验证问题列表接口的 P95 在 500ms 以内，用什么工具比较合适？
+                JMeter 和 wrk 的区别在哪，压测时数据库和连接池要怎么调？
+                """, List.of("测试", "spring-boot")));
 
         log.info("演示数据初始化完成：管理员 admin01 / 教师 T2001 / 助教 TA3001 / 学生 2023001-2023003，密码 {}", PASSWORD);
     }

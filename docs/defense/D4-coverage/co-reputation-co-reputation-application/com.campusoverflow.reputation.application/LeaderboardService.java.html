@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>LeaderboardService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Reputation 声誉与激励 :: application（用例编排）</a> &gt; <a href="index.source.html" class="el_package">com.campusoverflow.reputation.application</a> &gt; <span class="el_source">LeaderboardService.java</span></div><h1>LeaderboardService.java</h1><pre class="source lang-java linenums">package com.campusoverflow.reputation.application;
+
+import com.campusoverflow.identity.api.IdentityApi;
+import com.campusoverflow.identity.api.UserSummary;
+import com.campusoverflow.reputation.api.event.ReputationChangedEvent;
+import com.campusoverflow.reputation.domain.ReputationAccount;
+import com.campusoverflow.reputation.domain.ReputationAccountRepository;
+import com.campusoverflow.shared.event.ProcessedEventStore;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 排行榜：周/月/学期榜来自 Redis ZSET，总榜直接读账户表。 */
+@Service
+public class LeaderboardService {
+
+    private final LeaderboardStore store;
+    private final ReputationAccountRepository accounts;
+    private final IdentityApi identity;
+    private final ProcessedEventStore processed;
+    private final Clock clock;
+
+    public LeaderboardService(LeaderboardStore store, ReputationAccountRepository accounts, IdentityApi identity,
+<span class="fc" id="L29">                              ProcessedEventStore processed, Clock clock) {</span>
+<span class="fc" id="L30">        this.store = store;</span>
+<span class="fc" id="L31">        this.accounts = accounts;</span>
+<span class="fc" id="L32">        this.identity = identity;</span>
+<span class="fc" id="L33">        this.processed = processed;</span>
+<span class="fc" id="L34">        this.clock = clock;</span>
+<span class="fc" id="L35">    }</span>
+
+    @EventListener
+    @Transactional
+    public void on(ReputationChangedEvent e) {
+<span class="fc" id="L40">        store.increment(e.userId(), e.delta(), Instant.now(clock));</span>
+<span class="fc" id="L41">    }</span>
+
+    @Transactional(readOnly = true)
+    public List&lt;LeaderboardEntryView&gt; top(LeaderboardPeriod period, int limit) {
+<span class="fc bfc" id="L45" title="All 2 branches covered.">        if (period == LeaderboardPeriod.ALL) {</span>
+<span class="fc" id="L46">            List&lt;ReputationAccount&gt; top = accounts.topByReputation(limit);</span>
+<span class="fc" id="L47">            List&lt;Long&gt; userIds = top.stream().map(ReputationAccount::userId).toList();</span>
+<span class="fc" id="L48">            Map&lt;Long, UserSummary&gt; users = identity.findUsers(userIds);</span>
+<span class="fc" id="L49">            List&lt;LeaderboardEntryView&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L50" title="All 2 branches covered.">            for (int i = 0; i &lt; top.size(); i++) {</span>
+<span class="fc" id="L51">                ReputationAccount acc = top.get(i);</span>
+<span class="fc" id="L52">                UserSummary u = users.get(acc.userId());</span>
+<span class="fc" id="L53">                result.add(new LeaderboardEntryView(i + 1, acc.userId(),</span>
+<span class="pc bpc" id="L54" title="2 of 4 branches missed.">                        u != null ? u.displayName() : &quot;用户&quot; + acc.userId(),</span>
+<span class="pc bpc" id="L55" title="1 of 2 branches missed.">                        u != null &amp;&amp; u.verified(),</span>
+<span class="fc" id="L56">                        acc.reputation()));</span>
+            }
+<span class="fc" id="L58">            return result;</span>
+        }
+<span class="fc" id="L60">        Instant now = Instant.now(clock);</span>
+<span class="fc" id="L61">        List&lt;LeaderboardStore.Entry&gt; entries = store.top(period, now, limit);</span>
+<span class="fc" id="L62">        List&lt;Long&gt; userIds = entries.stream().map(LeaderboardStore.Entry::userId).toList();</span>
+<span class="fc" id="L63">        Map&lt;Long, UserSummary&gt; users = identity.findUsers(userIds);</span>
+<span class="fc" id="L64">        List&lt;LeaderboardEntryView&gt; result = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L65" title="All 2 branches covered.">        for (int i = 0; i &lt; entries.size(); i++) {</span>
+<span class="fc" id="L66">            LeaderboardStore.Entry e = entries.get(i);</span>
+<span class="fc" id="L67">            UserSummary u = users.get(e.userId());</span>
+<span class="fc" id="L68">            result.add(new LeaderboardEntryView(i + 1, e.userId(),</span>
+<span class="pc bpc" id="L69" title="2 of 4 branches missed.">                    u != null ? u.displayName() : &quot;用户&quot; + e.userId(),</span>
+<span class="pc bpc" id="L70" title="1 of 2 branches missed.">                    u != null &amp;&amp; u.verified(),</span>
+<span class="fc" id="L71">                    e.score()));</span>
+        }
+<span class="fc" id="L73">        return result;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>

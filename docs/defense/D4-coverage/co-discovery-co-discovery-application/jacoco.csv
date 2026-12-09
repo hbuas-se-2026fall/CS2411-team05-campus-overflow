@@ -1,0 +1,9 @@
+GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
+Discovery 内容发现 :: application（用例编排）,com.campusoverflow.discovery.application,NotificationService,0,83,0,0,0,14,0,7,0,7
+Discovery 内容发现 :: application（用例编排）,com.campusoverflow.discovery.application,NotificationView,0,21,0,0,0,1,0,1,0,1
+Discovery 内容发现 :: application（用例编排）,com.campusoverflow.discovery.application,NotificationProjector,17,207,4,8,4,42,5,11,1,9
+Discovery 内容发现 :: application（用例编排）,com.campusoverflow.discovery.application,SearchIndexProjector,74,89,16,6,16,20,15,7,5,6
+Discovery 内容发现 :: application（用例编排）,com.campusoverflow.discovery.application,RelatedQuestionView,18,0,0,0,1,0,1,0,1,0
+Discovery 内容发现 :: application（用例编排）,com.campusoverflow.discovery.application,SearchResultView.Author,15,0,0,0,1,0,1,0,1,0
+Discovery 内容发现 :: application（用例编排）,com.campusoverflow.discovery.application,SearchResultView,36,0,0,0,1,0,1,0,1,0
+Discovery 内容发现 :: application（用例编排）,com.campusoverflow.discovery.application,DiscoveryQueryService,158,0,10,0,24,0,11,0,6,0

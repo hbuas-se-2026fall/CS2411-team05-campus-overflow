@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="zh"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>QuestionCommandService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">Q&amp;A 问答核心 :: application（用例编排）</a> &gt; <a href="index.source.html" class="el_package">com.campusoverflow.qa.application.command</a> &gt; <span class="el_source">QuestionCommandService.java</span></div><h1>QuestionCommandService.java</h1><pre class="source lang-java linenums">package com.campusoverflow.qa.application.command;
+
+import com.campusoverflow.identity.api.IdentityApi;
+import com.campusoverflow.qa.api.event.ContentDeletedEvent;
+import com.campusoverflow.qa.api.event.QuestionEditedEvent;
+import com.campusoverflow.qa.api.event.QuestionPostedEvent;
+import com.campusoverflow.qa.application.port.ContentRenderer;
+import com.campusoverflow.qa.application.port.QuestionListCache;
+import com.campusoverflow.qa.domain.MarkdownBody;
+import com.campusoverflow.qa.domain.Question;
+import com.campusoverflow.qa.domain.QuestionRepository;
+import com.campusoverflow.qa.domain.TagRepository;
+import com.campusoverflow.qa.domain.Tags;
+import com.campusoverflow.qa.domain.Title;
+import com.campusoverflow.shared.audit.AuditTrail;
+import com.campusoverflow.shared.domain.NotFoundException;
+import com.campusoverflow.shared.event.EventIds;
+import com.campusoverflow.shared.event.IntegrationEventPublisher;
+import com.campusoverflow.shared.security.Actor;
+import java.time.Clock;
+import java.time.Instant;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** 用例：发布 / 编辑 / 删除问题。 */
+@Service
+public class QuestionCommandService {
+
+    static final int PLAIN_TEXT_FOR_INDEX = 2000;
+
+    private final QuestionRepository questions;
+    private final TagRepository tags;
+    private final IdentityApi identity;
+    private final IntegrationEventPublisher events;
+    private final ContentRenderer renderer;
+    private final QuestionListCache listCache;
+    private final AuditTrail audit;
+    private final Clock clock;
+
+    public QuestionCommandService(QuestionRepository questions, TagRepository tags, IdentityApi identity,
+                                  IntegrationEventPublisher events, ContentRenderer renderer,
+<span class="nc" id="L42">                                  QuestionListCache listCache, AuditTrail audit, Clock clock) {</span>
+<span class="nc" id="L43">        this.questions = questions;</span>
+<span class="nc" id="L44">        this.tags = tags;</span>
+<span class="nc" id="L45">        this.identity = identity;</span>
+<span class="nc" id="L46">        this.events = events;</span>
+<span class="nc" id="L47">        this.renderer = renderer;</span>
+<span class="nc" id="L48">        this.listCache = listCache;</span>
+<span class="nc" id="L49">        this.audit = audit;</span>
+<span class="nc" id="L50">        this.clock = clock;</span>
+<span class="nc" id="L51">    }</span>
+
+    @Transactional
+    public long post(Actor actor, PostQuestionCommand cmd) {
+<span class="nc" id="L55">        Instant now = clock.instant();</span>
+<span class="nc" id="L56">        Title title = new Title(cmd.title());</span>
+<span class="nc" id="L57">        MarkdownBody body = MarkdownBody.ofQuestion(cmd.body());</span>
+<span class="nc" id="L58">        Tags tagSet = Tags.of(cmd.tags());</span>
+
+<span class="nc" id="L60">        Question question = Question.post(actor.userId(), cmd.courseId(), title, body, tagSet, now);</span>
+<span class="nc" id="L61">        Question saved = questions.save(question);</span>
+
+<span class="nc" id="L63">        tags.adjustUsage(tagSet.names(), 1);</span>
+<span class="nc" id="L64">        String plainText = renderer.toPlainText(body.value(), PLAIN_TEXT_FOR_INDEX);</span>
+<span class="nc" id="L65">        events.publish(new QuestionPostedEvent(EventIds.next(), now, saved.id(), actor.userId(), cmd.courseId(),</span>
+<span class="nc" id="L66">                title.value(), plainText, tagSet.names()));</span>
+<span class="nc" id="L67">        listCache.invalidateAll();</span>
+<span class="nc" id="L68">        return saved.id();</span>
+    }
+
+    @Transactional
+    public void edit(Actor actor, long questionId, EditQuestionCommand cmd) {
+<span class="nc" id="L73">        Instant now = clock.instant();</span>
+<span class="nc" id="L74">        Question question = load(questionId);</span>
+<span class="nc" id="L75">        boolean manages = identity.canManageCourse(actor.userId(), question.courseId());</span>
+
+<span class="nc" id="L77">        java.util.List&lt;String&gt; oldTagNames = question.tags().names();</span>
+<span class="nc" id="L78">        Title newTitle = new Title(cmd.title());</span>
+<span class="nc" id="L79">        MarkdownBody newBody = MarkdownBody.ofQuestion(cmd.body());</span>
+<span class="nc" id="L80">        Tags newTags = Tags.of(cmd.tags());</span>
+
+<span class="nc" id="L82">        question.edit(actor, manages, newTitle, newBody, newTags, now);</span>
+<span class="nc" id="L83">        questions.save(question);</span>
+
+<span class="nc" id="L85">        tags.adjustUsage(oldTagNames, -1);</span>
+<span class="nc" id="L86">        tags.adjustUsage(newTags.names(), 1);</span>
+<span class="nc" id="L87">        String plainText = renderer.toPlainText(newBody.value(), PLAIN_TEXT_FOR_INDEX);</span>
+<span class="nc" id="L88">        events.publish(new QuestionEditedEvent(EventIds.next(), now, questionId, newTitle.value(), plainText,</span>
+<span class="nc" id="L89">                newTags.names()));</span>
+<span class="nc" id="L90">        listCache.invalidateAll();</span>
+<span class="nc" id="L91">    }</span>
+
+    @Transactional
+    public void delete(Actor actor, long questionId) {
+<span class="nc" id="L95">        Instant now = clock.instant();</span>
+<span class="nc" id="L96">        Question question = load(questionId);</span>
+<span class="nc" id="L97">        boolean manages = identity.canManageCourse(actor.userId(), question.courseId());</span>
+
+<span class="nc" id="L99">        question.softDelete(actor, manages, now);</span>
+<span class="nc" id="L100">        questions.save(question);</span>
+
+<span class="nc" id="L102">        tags.adjustUsage(question.tags().names(), -1);</span>
+<span class="nc" id="L103">        audit.record(&quot;QUESTION_DELETED&quot;, actor.userId(), &quot;QUESTION&quot;, String.valueOf(questionId), null);</span>
+<span class="nc" id="L104">        events.publish(new ContentDeletedEvent(EventIds.next(), now, &quot;QUESTION&quot;, questionId, questionId));</span>
+<span class="nc" id="L105">        listCache.invalidateAll();</span>
+<span class="nc" id="L106">    }</span>
+
+    private Question load(long questionId) {
+<span class="nc" id="L109">        return questions.findById(questionId)</span>
+<span class="nc" id="L110">                .orElseThrow(() -&gt; new NotFoundException(&quot;QA-4001&quot;, &quot;问题不存在或已删除&quot;));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.12.202403310830</span></div></body></html>
