@@ -35,14 +35,17 @@ test.describe('CampusOverflow 端到端', () => {
     await page.goto('/login');
     await page.getByRole('tab', { name: '注册' }).click();
 
-    // 登录与注册两个表单字段同名，antd 生成的 id 会重复；
-    // 限定在当前激活的标签页内定位，避免落到隐藏的登录表单上。
-    const reg = page.locator('.ant-tabs-tabpane-active');
-    await reg.getByLabel('学号 / 工号（4–20 位）').fill(username);
-    await reg.getByLabel('密码（至少 8 位）').fill('E2ePass123');
-    await reg.getByLabel('昵称（2–20 字）').fill('E2E验收');
-    await reg.getByLabel('校园邮箱').fill(`${username}@campus.edu.cn`);
-    await reg.getByRole('button', { name: '注册并登录' }).click();
+    // 登录与注册表单字段同名，antd 生成重复 id，label 的 for 会指向另一个表单里的输入框。
+    // 因此用“注册并登录”按钮反查所属表单，再按字段顺序填写，规避 id 冲突。
+    const regForm = page
+      .locator('form')
+      .filter({ has: page.getByRole('button', { name: '注册并登录' }) });
+    const regInputs = regForm.locator('input');
+    await regInputs.nth(0).fill(username);
+    await regInputs.nth(1).fill('E2ePass123');
+    await regInputs.nth(2).fill('E2E验收');
+    await regInputs.nth(3).fill(`${username}@campus.edu.cn`);
+    await regForm.getByRole('button', { name: '注册并登录' }).click();
 
     await expect(page).toHaveURL(/\/questions/, { timeout: 15_000 });
 
