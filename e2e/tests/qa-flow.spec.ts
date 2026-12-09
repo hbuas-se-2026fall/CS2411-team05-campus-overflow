@@ -22,8 +22,9 @@ async function login(page: Page, username: string, password = PASSWORD) {
   await expect(page).toHaveURL(/\/questions/, { timeout: 15_000 });
 }
 
+// 用完整毫秒时间戳，避免 10 次连续运行时学号/昵称在百秒周期上撞车
 function uniqueSuffix() {
-  return `${Date.now()}`.slice(-9);
+  return `${Date.now()}`;
 }
 
 test.describe('CampusOverflow 端到端', () => {
@@ -43,7 +44,8 @@ test.describe('CampusOverflow 端到端', () => {
     const regInputs = regForm.locator('input');
     await regInputs.nth(0).fill(username);
     await regInputs.nth(1).fill('E2ePass123');
-    await regInputs.nth(2).fill('E2E验收');
+    // 昵称在后端全局唯一，连续运行必须每次不同，否则第 2 轮起会 409「该昵称已被使用」
+    await regInputs.nth(2).fill(`E2E验收${suffix.slice(-5)}`);
     await regInputs.nth(3).fill(`${username}@campus.edu.cn`);
     await regForm.getByRole('button', { name: '注册并登录' }).click();
 
