@@ -150,7 +150,7 @@ jobs:
         env:
           E2E_BASE_URL: http://127.0.0.1:5173
           E2E_CHANNEL: chromium
-        run: npx playwright test --repeat-each=1 --workers=1 --reporter=list,html
+        run: npx playwright test --repeat-each=10 --workers=1 --reporter=list,html
 
       - name: 归档 E2E 报告与服务日志
         if: always()
