@@ -77,3 +77,87 @@ jobs:
         run: docker build -f deploy/backend.Dockerfile -t campus-overflow-backend:${{ github.sha }} .
       - name: 构建前端镜像
         run: docker build -f deploy/frontend.Dockerfile -t campus-overflow-web:${{ github.sha }} .
+
+  e2e:
+    name: 端到端测试
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 启动中间件（复用仓库根 compose）
+        run: docker compose up -d --wait mysql redis
+
+      - name: 配置 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: temurin
+          cache: maven
+
+      - name: 打包后端（跳过测试，单元测试由 backend job 负责）
+        run: mvn -B -f backend/pom.xml -DskipTests clean package
+
+      - name: 启动后端（dev + demo profile）
+        env:
+          DB_HOST: 127.0.0.1
+          DB_USER: campus
+          DB_PASSWORD: campus_dev_pwd
+          REDIS_HOST: 127.0.0.1
+          COOKIE_SECURE: "false"
+        run: |
+          nohup java -jar backend/co-bootstrap/target/campus-overflow.jar \
+            --spring.profiles.active=dev,demo --server.port=8080 > backend.log 2>&1 &
+          for i in $(seq 1 80); do
+            if curl -sf http://127.0.0.1:8080/actuator/health/readiness >/dev/null; then
+              echo "后端就绪（第 ${i} 次探测）"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::后端 240 秒内未就绪"
+          tail -n 300 backend.log
+          exit 1
+
+      - name: 配置 Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: 启动前端开发服务器
+        working-directory: frontend
+        run: |
+          npm install --no-audit --no-fund
+          nohup npm run dev -- --host 127.0.0.1 --port 5173 > ../frontend.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:5173 >/dev/null; then
+              echo "前端就绪"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::前端 120 秒内未就绪"
+          cat ../frontend.log
+          exit 1
+
+      - name: 安装 E2E 依赖与 Chromium
+        working-directory: e2e
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: 运行 E2E（每条用例连续运行 10 次）
+        working-directory: e2e
+        env:
+          E2E_BASE_URL: http://127.0.0.1:5173
+          E2E_CHANNEL: chromium
+        run: npx playwright test --repeat-each=10 --workers=1 --reporter=list,html
+
+      - name: 归档 E2E 报告与服务日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-report
+          path: |
+            e2e/playwright-report
+            backend.log
+            frontend.log

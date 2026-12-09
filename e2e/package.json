@@ -1,0 +1,15 @@
+{
+  "name": "campus-overflow-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CampusOverflow 端到端测试（Playwright）",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:repeat": "playwright test --repeat-each=10 --reporter=line",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}
