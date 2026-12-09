@@ -12,6 +12,7 @@ import com.campusoverflow.reputation.domain.BountyRepository;
 import com.campusoverflow.reputation.domain.ReputationAccount;
 import com.campusoverflow.reputation.domain.ReputationAccountRepository;
 import com.campusoverflow.reputation.domain.ReputationReason;
+import com.campusoverflow.reputation.domain.ReputationRulebook;
 import com.campusoverflow.shared.audit.AuditTrail;
 import com.campusoverflow.shared.domain.BusinessRuleException;
 import com.campusoverflow.shared.domain.ConflictException;
@@ -60,8 +61,10 @@ public class BountyService {
         boolean questionOpen = !question.deleted() && question.acceptedAnswerId() == null;
         boolean manages = identity.canManageCourse(actor.userId(), question.courseId());
         Bounty bounty = Bounty.open(questionId, questionOpen, actor, manages, points, days, clock.instant());
+        // 开户由 UserRegisteredEvent 异步完成，注册后立刻发悬赏会撞上看不到的账户；此处按同一初始分规则补齐开户。
         ReputationAccount sponsor = accounts.findByUserId(actor.userId())
-                .orElseThrow(() -> new NotFoundException("RE-404", "声誉账户不存在"));
+                .orElseGet(() -> accounts.save(ReputationAccount.open(actor.userId(),
+                        ReputationRulebook.initialPoints(actor.role()))));
         sponsor.freezePoints(points);
         accounts.save(sponsor);
         bounties.save(bounty);
