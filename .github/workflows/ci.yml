@@ -105,7 +105,7 @@ jobs:
           REDIS_HOST: 127.0.0.1
           COOKIE_SECURE: "false"
         run: |
-          nohup java -jar backend/co-bootstrap/target/co-bootstrap-*.jar \
+          nohup java -jar backend/co-bootstrap/target/campus-overflow.jar \
             --spring.profiles.active=dev,demo --server.port=8080 > backend.log 2>&1 &
           for i in $(seq 1 80); do
             if curl -sf http://127.0.0.1:8080/actuator/health/readiness >/dev/null; then
