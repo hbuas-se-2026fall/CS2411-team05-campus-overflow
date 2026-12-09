@@ -15,9 +15,10 @@ const PASSWORD = 'Campus2026';
 
 async function login(page: Page, username: string, password = PASSWORD) {
   await page.goto('/login');
-  await page.getByLabel('学号 / 工号').fill(username);
-  await page.getByLabel('密码').fill(password);
-  await page.getByRole('button', { name: '登录', exact: true }).click();
+  await page.getByLabel('学号 / 工号', { exact: true }).fill(username);
+  await page.getByLabel('密码', { exact: true }).fill(password);
+  // antd 会给两字按钮自动插入空格（“登录”→“登 录”），用正则兼容
+  await page.getByRole('button', { name: /^登\s*录$/ }).click();
   await expect(page).toHaveURL(/\/questions/, { timeout: 15_000 });
 }
 
