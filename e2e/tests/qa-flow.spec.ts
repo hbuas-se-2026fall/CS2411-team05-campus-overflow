@@ -79,35 +79,44 @@ test.describe('CampusOverflow 端到端', () => {
     await expect(page.getByText(answer).first()).toBeVisible({ timeout: 15_000 });
   });
 
-  test('E2E-03 学生回答 → 提问者采纳 → 显示已采纳', async ({ browser }) => {
+  test('E2E-03 学生提问 → 他人回答 → 提问者采纳 → 显示已采纳', async ({ browser }) => {
     const suffix = uniqueSuffix();
+    const title = `E2E 采纳链路验证 ${suffix}`;
     const answer = `为采纳链路准备的回答 ${suffix}：同类调用绕过代理，事务注解不生效。`;
 
-    // 学生 B 在“@Transactional 为什么在同类方法调用时会失效？”下回答
+    // ① 提问者（2023003 小刚）新建一个唯一问题，保证重复运行时采纳状态互不干扰
+    const ownerCtx = await browser.newContext();
+    const owner = await ownerCtx.newPage();
+    await login(owner, '2023003');
+    await owner.goto('/questions/new');
+    await owner.getByLabel('标题（10–150 字，尽量具体）').fill(title);
+    await owner
+      .getByPlaceholder('支持 Markdown')
+      .fill('该问题由端到端测试自动创建，用于验证“回答 → 采纳”链路是否贯通。');
+    await owner.getByPlaceholder('数据结构 红黑树').fill('e2e 自动化');
+    await owner.getByRole('button', { name: '发布问题' }).click();
+    await expect(owner).toHaveURL(/\/questions\/\d+/, { timeout: 15_000 });
+    const questionUrl = owner.url();
+    await ownerCtx.close();
+
+    // ② 回答者（2023002 小红）在该问题下提交回答
     const answererCtx = await browser.newContext();
     const answerer = await answererCtx.newPage();
     await login(answerer, '2023002');
-
-    await answerer.goto('/questions');
-    await answerer.getByText('Spring Boot 中 @Transactional 为什么在同类方法调用时会失效？').first().click();
-    await expect(answerer).toHaveURL(/\/questions\/\d+/);
-    const questionUrl = answerer.url();
-
+    await answerer.goto(questionUrl);
     await answerer.getByPlaceholder('支持 Markdown，代码请使用').fill(answer);
     await answerer.getByRole('button', { name: '提交回答' }).click();
     await expect(answerer.getByText(answer).first()).toBeVisible({ timeout: 15_000 });
     await answererCtx.close();
 
-    // 提问者（2023003 小刚）采纳该回答
-    const ownerCtx = await browser.newContext();
-    const owner = await ownerCtx.newPage();
-    await login(owner, '2023003');
-    await owner.goto(questionUrl);
-
-    await expect(owner.getByText(answer).first()).toBeVisible({ timeout: 15_000 });
-    await owner.getByRole('button', { name: '采纳此回答' }).last().click();
-    await expect(owner.getByText('已采纳').first()).toBeVisible({ timeout: 15_000 });
-
-    await ownerCtx.close();
+    // ③ 提问者回来采纳（该问题仅一条回答，采纳按钮唯一）
+    const ownerCtx2 = await browser.newContext();
+    const owner2 = await ownerCtx2.newPage();
+    await login(owner2, '2023003');
+    await owner2.goto(questionUrl);
+    await expect(owner2.getByText(answer).first()).toBeVisible({ timeout: 15_000 });
+    await owner2.getByRole('button', { name: '采纳此回答' }).first().click();
+    await expect(owner2.getByText('已采纳').first()).toBeVisible({ timeout: 15_000 });
+    await ownerCtx2.close();
   });
 });
