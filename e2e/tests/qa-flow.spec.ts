@@ -35,11 +35,14 @@ test.describe('CampusOverflow 端到端', () => {
     await page.goto('/login');
     await page.getByRole('tab', { name: '注册' }).click();
 
-    await page.getByLabel('学号 / 工号（4–20 位）').fill(username);
-    await page.getByLabel('密码（至少 8 位）').fill('E2ePass123');
-    await page.getByLabel('昵称（2–20 字）').fill('E2E验收');
-    await page.getByLabel('校园邮箱').fill(`${username}@campus.edu.cn`);
-    await page.getByRole('button', { name: '注册并登录' }).click();
+    // 登录与注册两个表单字段同名，antd 生成的 id 会重复；
+    // 限定在当前激活的标签页内定位，避免落到隐藏的登录表单上。
+    const reg = page.locator('.ant-tabs-tabpane-active');
+    await reg.getByLabel('学号 / 工号（4–20 位）').fill(username);
+    await reg.getByLabel('密码（至少 8 位）').fill('E2ePass123');
+    await reg.getByLabel('昵称（2–20 字）').fill('E2E验收');
+    await reg.getByLabel('校园邮箱').fill(`${username}@campus.edu.cn`);
+    await reg.getByRole('button', { name: '注册并登录' }).click();
 
     await expect(page).toHaveURL(/\/questions/, { timeout: 15_000 });
 
