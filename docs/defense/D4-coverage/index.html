@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>CampusOverflow 覆盖率报告索引</title>
+<style>
+  body{font-family:"Microsoft YaHei",sans-serif;margin:0;padding:32px 40px;color:#1f2329;background:#fafbfc}
+  h1{font-size:22px;margin:0 0 6px}
+  .sub{color:#646a73;font-size:13px;margin-bottom:24px}
+  table{border-collapse:collapse;width:100%;max-width:920px;background:#fff;font-size:13px}
+  th,td{border:1px solid #dee0e3;padding:8px 10px;text-align:left}
+  th{background:#f5f6f7;font-weight:600}
+  td.num{text-align:right;font-variant-numeric:tabular-nums}
+  a{color:#1456f0;text-decoration:none}
+  a:hover{text-decoration:underline}
+  .bar{height:8px;background:#e8eaed;border-radius:4px;overflow:hidden;min-width:80px}
+  .bar>i{display:block;height:100%;background:#2ea121}
+  .warn{background:#fff7e6;border-left:3px solid #d97b00;padding:12px 16px;font-size:13px;max-width:920px;margin:24px 0}
+  .note{color:#8a9099;font-size:12px;margin-top:18px}
+</style>
+</head>
+<body>
+<h1>CampusOverflow 覆盖率报告索引</h1>
+<div class="sub">分支 develop ｜ 生成时间 2026-12-09 ｜ 由 JaCoCo 0.8.12 生成 ｜ 命令 <code>mvn -B -DskipITs verify</code></div>
+
+<table>
+<thead><tr><th>模块</th><th>行覆盖</th><th class="num">已覆盖/总行数</th><th class="num">行覆盖率</th><th>分支覆盖</th><th class="num">分支覆盖率</th></tr></thead>
+<tbody>
+<tr><td><a href="co-qa-co-qa-domain/index.html">co-qa-domain（问答领域）</a></td><td><div class="bar"><i style="width:81.5%"></i></div></td><td class="num">167 / 205</td><td class="num">81.5%</td><td><div class="bar"><i style="width:82.1%"></i></div></td><td class="num">82.1%</td></tr>
+<tr><td><a href="co-discovery-co-discovery-domain/index.html">co-discovery-domain（发现领域）</a></td><td><div class="bar"><i style="width:79.5%"></i></div></td><td class="num">66 / 83</td><td class="num">79.5%</td><td><div class="bar"><i style="width:73.9%"></i></div></td><td class="num">73.9%</td></tr>
+<tr><td><a href="co-identity-co-identity-domain/index.html">co-identity-domain（身份领域）</a></td><td><div class="bar"><i style="width:75.7%"></i></div></td><td class="num">103 / 136</td><td class="num">75.7%</td><td><div class="bar"><i style="width:60.6%"></i></div></td><td class="num">60.6%</td></tr>
+<tr><td><a href="co-reputation-co-reputation-domain/index.html">co-reputation-domain（声誉领域）</a></td><td><div class="bar"><i style="width:72.7%"></i></div></td><td class="num">117 / 161</td><td class="num">72.7%</td><td><div class="bar"><i style="width:76.8%"></i></div></td><td class="num">76.8%</td></tr>
+<tr><td><a href="co-discovery-co-discovery-application/index.html">co-discovery-application</a></td><td><div class="bar"><i style="width:62.1%"></i></div></td><td class="num">77 / 124</td><td class="num">62.1%</td><td><div class="bar"><i style="width:31.8%"></i></div></td><td class="num">31.8%</td></tr>
+<tr><td><a href="co-reputation-co-reputation-application/index.html">co-reputation-application</a></td><td><div class="bar"><i style="width:47.5%"></i></div></td><td class="num">106 / 223</td><td class="num">47.5%</td><td><div class="bar"><i style="width:41.4%"></i></div></td><td class="num">41.4%</td></tr>
+<tr><td><a href="co-qa-co-qa-application/index.html">co-qa-application</a></td><td><div class="bar"><i style="width:33.3%"></i></div></td><td class="num">105 / 315</td><td class="num">33.3%</td><td><div class="bar"><i style="width:25.5%"></i></div></td><td class="num">25.5%</td></tr>
+<tr><td><a href="co-shared-kernel/index.html">co-shared-kernel</a></td><td><div class="bar"><i style="width:10.0%"></i></div></td><td class="num">6 / 60</td><td class="num">10.0%</td><td><div class="bar"><i style="width:15.6%"></i></div></td><td class="num">15.6%</td></tr>
+<tr><td><a href="co-bootstrap/index.html">co-bootstrap（装配层）</a></td><td><div class="bar"><i style="width:0"></i></div></td><td class="num">0 / 291</td><td class="num">0.0%</td><td><div class="bar"><i style="width:0"></i></div></td><td class="num">0.0%</td></tr>
+<tr><td><b>合计</b></td><td></td><td class="num"><b>747 / 1598</b></td><td class="num"><b>46.7%</b></td><td></td><td class="num"><b>47.6%</b></td></tr>
+</tbody>
+</table>
+
+<div class="warn">
+<b>口径说明（答辩时需说明）</b><br>
+1. 本报告由 <code>mvn -DskipITs verify</code> 在本地生成，<b>只统计单元测试</b>的覆盖率；集成测试（Testcontainers 起 MySQL/Redis）与 E2E 不计入，因此 infrastructure / interfaces / bootstrap 三层接近 0%，整体覆盖率被拉低。<br>
+2. 领域层门禁阈值为 70%（根 pom <code>domain.coverage.minimum=0.70</code>），四个领域模块均达标：问答 81.5%、发现 79.5%、身份 75.7%、声誉 72.7%。<br>
+3. CI 上同一命令（<code>覆盖率门禁</code> 步骤）通过，数字与本地一致；带集成测试的覆盖率高于本表。
+</div>
+
+<div class="note">目录结构：每个子目录是一份完整的 JaCoCo HTML 报告，打开其中的 <code>index.html</code> 可逐包、逐类查看行/分支覆盖与未覆盖行。</div>
+</body>
+</html>
