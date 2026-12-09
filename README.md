@@ -1,98 +1,193 @@
-# CampusOverflow · 学生初始框架（Java / Spring Boot 3）
+# CampusOverflow · 校园问答平台
 
-这是《软件工程》贯穿项目的**起始代码**。整体骨架、构建脚本、部署与 CI 已经就位，
-**四个限界上下文中的 Identity（身份与认证）是完整的参考实现**，其余三个上下文的核心业务留给你们按 Sprint 实现。
+[![CI](https://github.com/hbuas-se-2026fall/CS2411-team05-campus-overflow/actions/workflows/ci.yml/badge.svg)](https://github.com/hbuas-se-2026fall/CS2411-team05-campus-overflow/actions/workflows/ci.yml)
 
-现在克隆下来直接跑 `mvn test`，你会看到**大量失败的测试**——这不是环境坏了，这是你们这学期的需求说明书。
+CampusOverflow 是面向本校师生的校园问答社区（校内版 Stack Overflow）。课程问题、技术疑问可以按课程和标签沉淀下来，被检索、被采纳、被复用，而不是散落在各个课程群聊里。
 
-## 1. 五分钟跑起来
+- 团队：CS2411-team05（《软件工程》课程团队项目）
+- 技术栈：Spring Boot 3 + Java 21（多模块 DDD）/ React + TypeScript + Vite + Ant Design / MySQL 8 + Redis
+- 版本：`v1.0-final`
 
-```bash
-# 1) 起中间件（需要 Docker）
-docker compose -f deploy/docker-compose.yml up -d mysql redis
+## 1. 功能概览
 
-# 2) 编译并跑测试（第一次会红，这是预期的）
-cd backend && mvn clean test
+| 模块 | 能力 | 状态 |
+| --- | --- | --- |
+| 身份与认证 | 学号注册登录、课程与角色（学生 / 教师 / 助教 / 管理员）、教师认证审批 | 完成 |
+| 问答（Q&A） | 发布 / 编辑 / 删除问题、回答、评论、投票、采纳最佳答案、悬赏 | 完成 |
+| 声誉（Reputation） | 提问回答被采纳计分、徽章、积分账本、排行榜、悬赏托管与结算 | 完成 |
+| 发现（Discovery） | 关键词检索（ngram 全文索引）、相似问题推荐、通知与已读 | 完成 |
+| 管理 | 内容下架、用户与课程管理 | 完成 |
+| 可观测性 | Actuator 健康检查、Prometheus 指标、Grafana 看板 | 完成 |
 
-# 3) 启动后端（dev profile，不要加 demo，因为演示数据依赖尚未实现的业务代码）
-mvn spring-boot:run -pl co-bootstrap -Dspring-boot.run.profiles=dev
+## 2. 系统架构
 
-# 4) 启动前端
-cd ../frontend && npm install && npm run dev      # http://localhost:5173
+采用**模块化单体**：一个进程、一套数据库，按限界上下文划分 Maven 模块，上下文之间只通过 `*-api` 发布语言通信，领域层不依赖任何框架。
+
+```mermaid
+graph TB
+  Browser["浏览器<br/>React + TypeScript + Ant Design"] -->|REST / JSON| API["REST 接口层<br/>co-*-interfaces"]
+
+  subgraph Monolith["Spring Boot 单体（co-bootstrap 启动）"]
+    API --> ID["Identity<br/>身份 · 课程 · 角色"]
+    API --> QA["Q&A<br/>问题 · 回答 · 评论 · 投票 · 采纳"]
+    API --> REP["Reputation<br/>声誉 · 徽章 · 悬赏 · 排行榜"]
+    API --> DIS["Discovery<br/>检索 · 推荐 · 通知"]
+    ID -.->|IdentityApi| QA
+    QA -.->|领域事件| REP
+    QA -.->|领域事件| DIS
+    REP -.->|ReputationApi| DIS
+    SK["co-shared-kernel<br/>领域异常 · Actor · 事件契约 · 分页"]
+  end
+
+  QA -->|Outbox 中继| MQ[("outbox_event")]
+  MQ --> REP
+  MQ --> DIS
+
+  Monolith --> DB[("MySQL 8<br/>Flyway 迁移")]
+  Monolith --> CACHE[("Redis<br/>会话 · 缓存")]
+  Monolith -->|Micrometer| PROM["Prometheus"] --> GRAF["Grafana"]
 ```
 
-接口文档：http://localhost:8080/swagger-ui.html
+关键设计决策见 [docs/design/adr-index.md](docs/design/adr-index.md)：模块化单体、事务性发件箱、服务端会话、声誉账本、中文全文检索、软删除、契约优先、领域与持久化分离。
 
-## 2. 已经给你们的 vs 需要你们写的
+## 3. 快速启动
 
-| 已提供（读懂它，不要重写） | 需要你们实现 |
+### 方式一：Docker 一键启动（推荐，答辩演示用）
+
+前置：Docker Desktop 已启动，80 / 8080 端口未被占用。
+
+```bash
+git clone git@github.com:hbuas-se-2026fall/CS2411-team05-campus-overflow.git
+cd CS2411-team05-campus-overflow
+git checkout v1.0-final
+
+docker compose up -d --build
+```
+
+启动完成后：
+
+| 入口 | 地址 |
 | --- | --- |
-| 27 个 Maven 模块的骨架与依赖关系 | Q&A、Reputation、Discovery 三个上下文的**领域层**（聚合、值对象、业务规则） |
-| `co-shared-kernel`：领域异常、Actor、事件契约、分页 | 上述三个上下文的**应用层**（用例编排、事务边界、事件发布） |
-| **Identity 上下文完整实现**（注册、登录、课程、角色）——当作范例 | 前端页面的功能增强（见第 6 节） |
-| 所有 `*-api` 发布语言、所有基础设施适配器（JPA / Redis / JDBC）与 REST 控制器 | 你们自己补充的单元测试（领域层覆盖率要求见第 5 节） |
-| 安全链、发件箱中继、全局异常处理、Flyway 迁移、Docker、CI | |
-| **107 个 `TODO` 方法与 38 个随之失败的测试**（领域测试 + 应用层用例测试 + 端到端集成测试） | |
+| 前端 | http://localhost |
+| 后端 API | http://localhost:8080 |
+| 接口文档（Swagger UI） | http://localhost:8080/swagger-ui.html |
+| 健康检查 | http://localhost:8080/actuator/health |
 
-> 为什么基础设施是给好的？因为本课程要考察的是**领域建模与架构约束**，而不是 JPA 映射的熟练度。
-> 你只要把领域方法写对，适配器就能正常工作。
+后端以 `prod,demo` profile 启动，首次启动自动写入演示数据（1 门课程、6 个账号、20 个问题）。
 
-## 3. 怎么开始：跟着测试走
+带监控（Prometheus 9090 / Grafana 3000，账号 admin / admin）：
 
-1. 打开 `docs/学生任务清单.md`，里面列出了全部 107 个 `TODO` 方法及其所在文件。
-2. 从 Q&A 的领域层开始：`co-qa/co-qa-domain/src/test/java/.../QuestionTest.java` 就是规格说明。
-3. 运行单个测试类：`mvn test -pl co-qa/co-qa-domain -Dtest=QuestionTest`
-4. 红 → 绿 → 重构，逐个把测试变绿；再写应用层，让 `AnswerAndVoteServiceTest` 变绿。
-5. 三个上下文都绿之后，跑 `mvn verify`（需要 Docker），端到端集成测试会验证“提问 → 回答 → 采纳 → 声誉 → 搜索 → 通知”整条链路。
+```bash
+docker compose --profile observability up -d --build
+```
 
-**允许你们增加方法、增加类、增加测试**，但**不要修改已有测试的断言**——那相当于改需求；
-如果你确信某条测试与文档矛盾，在 PR 里说明并与教师确认。
+### 方式二：本地开发（改代码时用）
 
-## 4. Sprint 与任务对应
+```bash
+# 1) 只起中间件
+docker compose up -d mysql redis
 
-| Sprint | 周次 | 目标 | 对应任务 |
-| --- | --- | --- | --- |
-| S0 | 1–2 | 跑通环境、读懂 Identity 参考实现与架构文档 | 无编码任务；提交环境验证截图与架构理解笔记 |
-| S1 | 3–6 | 身份与课程：读懂并**扩展** Identity（如选课审批、个人资料） | 在 Identity 上下文中自行设计增量需求 |
-| S2 | 7–10 | 问答核心：Q&A 上下文全部 TODO | `docs/学生任务清单.md` 中标记 **S2** 的 36 个方法 |
-| S3 | 11–13 | 声誉与发现：Reputation + Discovery 上下文全部 TODO | 标记 **S3** 的 71 个方法 |
-| S4 | 14–15 | 打磨：性能、可观测性、前端体验、演示准备 | 第 6 节的增强任务 + 压测与指标 |
+# 2) 后端（dev profile）
+cd backend
+mvn spring-boot:run -pl co-bootstrap -Dspring-boot.run.profiles=dev
 
-## 5. 验收门槛（对应课程考核）
+# 3) 前端
+cd ../frontend
+npm install
+npm run dev          # http://localhost:5173
+```
 
-| 项目 | 要求 | 如何自检 |
+## 4. 测试账号
+
+演示环境所有账号密码统一为 **`Campus2026`**。
+
+| 角色 | 登录名 | 说明 |
 | --- | --- | --- |
-| 单元测试 | 全部通过 | `mvn test` |
-| 领域层覆盖率 | ≥ 70%（把 `backend/pom.xml` 中的 `domain.coverage.minimum` 从 `0` 改成 `0.70` 后仍能通过） | `mvn verify` |
-| 架构约束 | ArchUnit 全部通过（领域层零框架依赖、跨上下文只经 api、无环、实体表名前缀） | `mvn test -pl co-bootstrap -Dtest=ArchitectureTest` |
-| 集成测试 | 端到端链路通过 | `mvn verify`（需要 Docker） |
-| 前端 | 类型检查与构建通过 | `cd frontend && npm run typecheck && npm run build` |
-| 流水线 | GitHub Actions 全绿 | 推送后看 Actions 页 |
+| 学生 A | `2023001` | 小明，计科2301，已通过课程验证 |
+| 学生 B | `2023002` | 小红，计科2301，已通过课程验证 |
+| 学生 C | `2023003` | 小刚，计科2302，用于投票与第三人视角 |
+| 教师 | `T2001` | 王老师，可认证回答 |
+| 助教 | `TA3001` | 李助教 |
+| 管理员 | `admin01` | 系统管理员，可下架违规内容、管理课程与用户 |
 
-**不要为了让测试通过而删测试或放宽断言**——CI 的历史记录会保留每一次改动，这属于学术诚信范畴。
+## 5. 测试
 
-## 6. 前端增强任务（S4 建议）
+```bash
+# 后端单元测试 + 架构约束（ArchUnit）
+mvn -f backend/pom.xml test
 
-前端已提供可运行的骨架（登录/注册、问题列表与搜索、详情页投票与采纳、提问、排行榜、通知）。建议自行完成：
+# 后端集成测试（Testcontainers 拉起 MySQL / Redis，需要 Docker）
+mvn -f backend/pom.xml verify
 
-- 分页与无限滚动、加载骨架屏与错误重试；
-- Markdown 实时预览与代码高亮；
-- 悬赏发起对话框（当前是 `prompt()` 占位）、悬赏倒计时展示；
-- 通知红点的实时刷新（当前是 30 秒轮询，可改 SSE）；
-- 移动端适配与可访问性（键盘操作、对比度）。
+# 覆盖率报告（JaCoCo，领域层行覆盖率门禁 70%）
+mvn -f backend/pom.xml verify -DskipITs
+# 报告：backend/co-*/co-*-domain/target/site/jacoco/index.html
 
-## 7. 你必须先读的三份材料
+# 前端类型检查与构建
+cd frontend && npm run typecheck && npm run build
 
-1. `docs/adr/`：11 条架构决策记录——**为什么**这样设计比代码本身更重要；
-2. 《CampusOverflow 软件架构设计文档（arc42）》：第 5 章构建块视图、第 6 章运行时视图、第 10 章质量场景；
-3. `docs/错误码.md`：错误码分段与 HTTP 状态映射，实现领域异常时必须遵守。
+# 端到端测试（Playwright，需要前端 5173 + 后端 8080 已启动）
+cd e2e && npm install && npx playwright test
+```
 
-## 8. 常见坑
+测试分层、用例统计与覆盖率见 [docs/defense/](docs/defense/)。
 
-| 现象 | 原因 |
+## 6. 持续集成
+
+`.github/workflows/ci.yml` 在 `push` 与 `pull_request` 时触发，包含三个作业：
+
+| 作业 | 内容 |
 | --- | --- |
-| `UnsupportedOperationException: TODO(S2)...` | 正常，说明这个方法还没实现 |
-| 声誉不变化 | 声誉是异步结算的：事件先落 `outbox_event`，由中继投递；检查 `last_error` 字段 |
-| 中文搜索没结果 | 必须用 compose 里的 MySQL（已配置 `ngram_token_size=2`），自建库请对照参数 |
-| 事件重复导致加分两次 | 消费端必须幂等：账本唯一键 `(event_id, user_id, reason)` 或 `processed_event` 表 |
-| 提交后 CI 红 | 先本地跑 `mvn verify`，再推送；不要把红的分支合并到 `main` |
+| 后端构建与验证 | 编译、单元测试、ArchUnit 架构约束、覆盖率门禁（70%）、集成测试（仅 push）、归档测试报告 |
+| 前端构建 | 依赖安装、类型检查、生产构建 |
+| 容器镜像构建 | 仅 main 分支 push 时构建后端与前端镜像 |
+
+`develop` 与 `main` 均配置了分支保护规则：禁止直接推送、合并前须通过状态检查与 Code Owners 评审。
+
+## 7. 目录结构
+
+```
+.
+├── backend/                 # Spring Boot 多模块后端
+│   ├── co-shared-kernel/    # 共享内核：领域异常、Actor、事件契约、分页
+│   ├── co-identity/         # 身份与课程（含 api/application/domain/infrastructure/interfaces 分层）
+│   ├── co-qa/               # 问答核心
+│   ├── co-reputation/       # 声誉、徽章、悬赏
+│   ├── co-discovery/        # 检索、推荐、通知
+│   └── co-bootstrap/        # 启动模块、Flyway 迁移、演示数据
+├── frontend/                # React + TypeScript + Vite
+├── e2e/                     # Playwright 端到端测试
+├── deploy/                  # Dockerfile、nginx、Prometheus 配置
+├── docker-compose.yml       # 一键启动入口
+├── docs/
+│   ├── design/              # 架构图、ER 图、接口说明、ADR 索引
+│   ├── defense/             # 答辩材料（D1–D6、D8）
+│   ├── adr/                 # 架构决策记录（ADR-001 ~ 011）
+│   ├── backlog/             # 产品待办、用户故事、Sprint Backlog
+│   ├── retro/               # Sprint 回顾
+│   ├── ddd/                 # 限界上下文、聚合、领域事件、术语表
+│   ├── architecture/        # 架构总览
+│   └── notes/               # 开发笔记
+└── .github/workflows/       # CI / Release
+```
+
+## 8. 团队
+
+| 姓名 | 学号 | GitHub | Scrum 角色 | 主要职责 |
+| --- | --- | --- | --- | --- |
+| 吴梦瑶 | 2024117113 | [Wmy-2006](https://github.com/Wmy-2006) | PO | 需求与待办、文档、验收、演示脚本 |
+| 秦慧慧 | — | [Hui0620](https://github.com/Hui0620) | SM | 流程与看板、评审、集成与发布 |
+| 张丰舒 | — | [BlairSilas](https://github.com/BlairSilas) | Developer | 后端（Identity / Q&A / 声誉） |
+| 张馨月 | — | [applepuupy-cc](https://github.com/applepuupy-cc) | Developer | 前端页面与交互 |
+
+## 9. 文档索引
+
+| 文档 | 位置 |
+| --- | --- |
+| 架构图、ER 图、接口说明 | [docs/design/](docs/design/) |
+| 架构决策记录（ADR） | [docs/design/adr-index.md](docs/design/adr-index.md) |
+| 产品待办与用户故事 | [docs/backlog/product-backlog.md](docs/backlog/product-backlog.md) |
+| Sprint 回顾 | [docs/retro/](docs/retro/) |
+| DDD 建模 | [docs/ddd/](docs/ddd/) |
+| 答辩材料（D1–D8） | [docs/defense/](docs/defense/) |
+| 错误码约定 | [docs/错误码.md](docs/错误码.md) |
