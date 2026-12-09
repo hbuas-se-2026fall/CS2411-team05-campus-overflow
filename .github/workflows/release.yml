@@ -15,6 +15,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # ghcr.io 的镜像名必须全小写，而本仓库名含大写字母（CS2411-team05-campus-overflow），
+      # 直接把 github.repository 拼进 tag 会报 “repository name must be lowercase”，这里统一转小写。
+      - name: 计算小写镜像前缀
+        run: echo "IMAGE_BASE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+
       - name: 登录 ghcr.io
         uses: docker/login-action@v3
         with:
@@ -24,13 +29,13 @@ jobs:
 
       - name: 构建并推送后端镜像
         run: |
-          docker build -f deploy/backend.Dockerfile -t ghcr.io/${{ github.repository }}/backend:${GITHUB_REF_NAME} .
-          docker push ghcr.io/${{ github.repository }}/backend:${GITHUB_REF_NAME}
+          docker build -f deploy/backend.Dockerfile -t "$IMAGE_BASE/backend:${GITHUB_REF_NAME}" .
+          docker push "$IMAGE_BASE/backend:${GITHUB_REF_NAME}"
 
       - name: 构建并推送前端镜像
         run: |
-          docker build -f deploy/frontend.Dockerfile -t ghcr.io/${{ github.repository }}/web:${GITHUB_REF_NAME} .
-          docker push ghcr.io/${{ github.repository }}/web:${GITHUB_REF_NAME}
+          docker build -f deploy/frontend.Dockerfile -t "$IMAGE_BASE/web:${GITHUB_REF_NAME}" .
+          docker push "$IMAGE_BASE/web:${GITHUB_REF_NAME}"
 
       - name: 创建 GitHub Release
         uses: softprops/action-gh-release@v2
