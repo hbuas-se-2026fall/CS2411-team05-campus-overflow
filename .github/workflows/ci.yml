@@ -39,7 +39,37 @@ jobs:
 
       - name: 集成测试
         if: github.event_name == 'push'
-        run: mvn -B -f backend/pom.xml verify -Dsurefire.skip=true
+        # docker-java 3.4.1 默认用 Docker API 1.32；GitHub 托管 runner 的 Docker 已到 29.x，
+        # 最低只接受 1.40，握手会返回 400 "client version 1.32 is too old"，
+        # Testcontainers 因此判定“找不到可用的 Docker 环境”。这里用 argLine 把 api.version 抬到 1.41。
+        run: |
+          set +e
+          mvn -B -f backend/pom.xml verify -Dsurefire.skip=true -DargLine="-Dapi.version=1.41" > /tmp/it.log 2>&1
+          rc=$?
+          tail -n 40 /tmp/it.log
+          if [ $rc -ne 0 ]; then
+            dlog=$(grep -iE "strategy|docker|api version|Could not find|StatusCode|400|permission denied" /tmp/it.log | grep -viE "Downloading|Downloaded" | head -60 | tr '\r\n' '  ' | sed 's/%/%25/g' | head -c 3800)
+            [ -n "$dlog" ] && echo "::error title=IT运行日志::$dlog"
+            shopt -s nullglob
+            files=(backend/co-bootstrap/target/failsafe-reports/*.txt)
+            if [ ${#files[@]} -eq 0 ]; then
+              echo "::error title=IT诊断::failsafe 报告目录为空"
+              ls -la backend/co-bootstrap/target/ 2>/dev/null || true
+            else
+              n=0
+              for f in "${files[@]}"; do
+                n=$((n+1))
+                [ $n -gt 3 ] && break
+                msg=$(head -c 3500 "$f" | tr '\r\n' '  ' | sed 's/%/%25/g')
+                echo "::error title=IT诊断-$(basename "$f")::$msg"
+              done
+              root=$(grep -m5 "Caused by" "${files[0]}" | tr '\r\n' '  ' | sed 's/%/%25/g' | head -c 3000)
+              [ -n "$root" ] && echo "::error title=IT根因::$root"
+              probe=$(grep -iE "docker|strategy|trying|could not" "${files[0]}" | grep -v "^	at " | head -30 | tr '\r\n' '  ' | sed 's/%/%25/g' | head -c 3000)
+              [ -n "$probe" ] && echo "::error title=IT探测记录::$probe"
+            fi
+          fi
+          exit $rc
 
       - name: 归档测试报告
         if: always()
